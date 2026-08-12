@@ -298,6 +298,24 @@ option: x | X
 key: a
 title: u
 option: y | Y'
+refuses "a duplicate tag in one card" '[decision]
+key: a
+title: t
+tag: one
+tag: two
+option: x | X'
+refuses "a duplicate recommend in one card" '[decision]
+key: a
+title: t
+option: x | X
+recommend: x
+recommend: x'
+refuses "a duplicate binds in one card" '[decision]
+key: a
+title: t
+option: x | X
+binds: listen-b:blind-src
+binds: listen-b:blind-src'
 refuses "a field outside any card" 'title: orphan'
 refuses "an unbalanced backtick" '[chores]
 item: a `b'
@@ -349,6 +367,8 @@ SEND_CONTROLS=$(grep -c 'id="send"' "$OUT2")
 [ "$SEND_CONTROLS" = 1 ] || fail "expected exactly one send control, found $SEND_CONTROLS"
 assert_grep "sendQueuedPrompts" "$OUT2" "the send control queues nothing"
 assert_grep "sendBtn.disabled = true" "$OUT2" "the send control does not reset for a further round"
+assert_grep "the answers were not delivered" "$OUT2" \
+  "the no-bridge fallback never admits a delivery that did not happen"
 pass "answers are identified by question and one send control carries them"
 
 # The page's own script has to parse, or none of the interaction above exists.
@@ -616,6 +636,11 @@ shape_case "a main-home task whose decision list is not a list" \
 shape_case "a main-home decision list holding something that is not a decision" \
   "$SNAP" "$HOME_DIR" "Ship the mating corners" \
   '.tasks |= map(if .kind != "secondmate" then .hints.open_decisions = ["not-an-object"] else . end)'
+shape_case "a main-home decision entry with no key" \
+  "$SNAP" "$HOME_DIR" "Ship the mating corners" \
+  '.tasks |= map(if .kind != "secondmate" then .hints.open_decisions = [{summary: "keyless"}] else . end)'
+assert_no_grep ":null" "$TMP_ROOT/board-shape.html" \
+  "a keyless decision entry rendered a card whose identity ends in null"
 pass "an entry of an unexpected shape is skipped rather than aborting the render"
 
 # --- a delegated decision carries its full text ------------------------------

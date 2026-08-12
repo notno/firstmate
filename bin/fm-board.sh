@@ -104,7 +104,8 @@ BOARD CARDS
   can never inject markup of its own. Backticks must be balanced.
 
   The file is validated as a whole before anything is written: an unknown field,
-  a card missing a required field, a duplicate key, an option value that is not a
+  a card missing a required field, a duplicate of a once-only field such as key,
+  title, tag, recommend or binds, an option value that is not a
   slug, a recommendation that names no option, or a `binds` naming a decision the
   durable logs do not have all refuse the render rather than producing a partial
   board. A decision open in a delegated home is bound as <home>/<task-id>:<key>.
@@ -209,6 +210,7 @@ parse_cards() {  # <file>
   local file=$1 line lineno=0 idx=0 field value type="" rows="" known
   local -a keys=() opts=() recommends=() reclines=() bindvals=() bindlines=()
   local -a have_title=() have_option=() have_item=() have_key=() blocklines=() types=()
+  local -a have_tag=() have_recommend=() have_binds=()
 
   card_error() { printf 'fm-board: %s:%s: %s\n' "$file" "$1" "$2" >&2; exit 2; }
 
@@ -226,6 +228,7 @@ parse_cards() {  # <file>
         esac
         idx=$((idx + 1))
         keys+=("") ; have_title+=(0) ; have_option+=(0) ; have_item+=(0) ; have_key+=(0)
+        have_tag+=(0) ; have_recommend+=(0) ; have_binds+=(0)
         blocklines+=("$lineno") ; types+=("$type")
         rows+="$idx"$'\t'"type"$'\t'"$type"$'\n'
         continue
@@ -309,11 +312,19 @@ parse_cards() {  # <file>
         opts+=("$idx/$optval")
         have_option[idx-1]=1
         ;;
+      tag)
+        [ "${have_tag[idx-1]}" = 0 ] || card_error "$lineno" "duplicate 'tag' in one card"
+        have_tag[idx-1]=1
+        ;;
       recommend)
+        [ "${have_recommend[idx-1]}" = 0 ] || card_error "$lineno" "duplicate 'recommend' in one card"
+        have_recommend[idx-1]=1
         recommends+=("$idx/$value")
         reclines+=("$lineno")
         ;;
       binds)
+        [ "${have_binds[idx-1]}" = 0 ] || card_error "$lineno" "duplicate 'binds' in one card"
+        have_binds[idx-1]=1
         bindvals+=("$value")
         bindlines+=("$lineno")
         ;;
@@ -488,7 +499,7 @@ def when($iso): ($iso | hhmm) as $t | (if $t == "" then "" else "state as of " +
 | ( [ $work[]
     | . as $t
     | ((.hints.open_decisions // []) | if type == "array" then . else [] end)[]
-    | select(type == "object")
+    | select(type == "object" and .key != null)
     | { kind: "decision",
         id: "\($t.id):\(.key)",
         home: null,
@@ -889,8 +900,15 @@ h2{margin:0;font-size:12px;font-weight:600;letter-spacing:.08em;text-transform:u
       window.lavish.sendQueuedPrompts();
       pending.textContent = 'on its way';
     } else {
-      pending.textContent = 'no review session attached - answers copied instead';
-      if (navigator.clipboard) { navigator.clipboard.writeText(text).catch(function () {}); }
+      if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+        navigator.clipboard.writeText(text).then(function () {
+          pending.textContent = 'no review session attached - answers copied instead';
+        }, function () {
+          pending.textContent = 'no review session attached - the answers were not delivered';
+        });
+      } else {
+        pending.textContent = 'no review session attached - the answers were not delivered';
+      }
       return;
     }
     keys.forEach(function (k) { delete answers[k]; });

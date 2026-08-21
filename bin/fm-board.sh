@@ -641,7 +641,7 @@ def when($iso): ($iso | hhmm) as $t | (if $t == "" then "" else "state as of " +
     + "<span class=\"pill\">\(($t.project | basename) | esc)</span></div>"
     + "<p>\($t.current_state.state | esc)"
     + (if ($t.current_state.detail // "") != "" then " - \($t.current_state.detail | escn(160))" else "" end)
-    + (if (($t.hints.open_decisions // []) | length) > 0 then " <strong>Holding for your call.</strong>" else "" end)
+    + (if (($t.hints.open_decisions // []) | if type == "array" then . else [] end | length) > 0 then " <strong>Holding for your call.</strong>" else "" end)
     + "</p>"
     + "<p class=\"fine age\">\(when($t.current_state.observed_at) | esc)"
     + (if ($t.current_state.freshness // "fresh") != "fresh" then " (stale read)" else "" end)

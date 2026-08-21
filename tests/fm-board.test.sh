@@ -633,6 +633,8 @@ shape_case "a main-home task with no decision list at all" \
 shape_case "a main-home task whose decision list is not a list" \
   "$SNAP" "$HOME_DIR" "Ship the mating corners" \
   '.tasks |= map(.hints.open_decisions = "unavailable")'
+assert_no_grep "Holding for your call." "$TMP_ROOT/board-shape.html" \
+  "a non-list decision field made an underway card claim a pending decision"
 shape_case "a main-home decision list holding something that is not a decision" \
   "$SNAP" "$HOME_DIR" "Ship the mating corners" \
   '.tasks |= map(if .kind != "secondmate" then .hints.open_decisions = ["not-an-object"] else . end)'

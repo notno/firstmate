@@ -5,8 +5,10 @@ description: >-
   Use before arming a long-polling source firstmate owns, and on any
   `procevent <adapter> <source-id> <sequence>` check wake.
   Owns the arming commands, the durable result read, the handled
-  acknowledgement contract, the one-owner rule, the precise durability
-  boundary, and the Lavish adapter's loss limitation.
+  acknowledgement contract, the upstream-ack-before-handled ordering for
+  sources with their own acknowledgement such as Telegram, the one-owner
+  rule, the precise durability boundary, and the Lavish adapter's loss
+  limitation.
 user-invocable: false
 metadata:
   internal: true

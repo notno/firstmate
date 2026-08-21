@@ -435,7 +435,10 @@ MATE_HOMES=$(printf '%s' "$SNAPSHOT" | jq -c '
 # The renderer is a quoted heredoc rather than an inline argument: the emitted
 # page carries JavaScript full of single quotes, which no single-quoted shell
 # string can hold.
-RENDER=$(cat <<'JQ_RENDER'
+# Loaded with read rather than $(cat ...): stock macOS Bash 3.2 scans a $()
+# body for backquotes even inside a quoted heredoc, and the jq program below
+# carries backquotes in comments and in split("`").
+IFS= read -r -d '' RENDER <<'JQ_RENDER' || true
 
 # --- text safety ------------------------------------------------------------
 # Absolute paths under the operator home are reduced before anything is escaped,
@@ -928,7 +931,6 @@ h2{margin:0;font-size:12px;font-weight:600;letter-spacing:.08em;text-transform:u
 </html>
 "
 JQ_RENDER
-)
 
 HTML=$(printf '%s' "$SNAPSHOT" | jq -r \
   --argjson cards "$CARDS_JSON" \

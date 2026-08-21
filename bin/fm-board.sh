@@ -631,7 +631,7 @@ def when($iso): ($iso | hhmm) as $t | (if $t == "" then "" else "state as of " +
 
   def state_class($st):
     { working: "dot-working", parked: "dot-parked", blocked: "dot-blocked",
-      paused: "dot-paused", done: "dot-done", failed: "dot-failed" }[$st] // "dot-unknown";
+      paused: "dot-paused", done: "dot-done", failed: "dot-failed" }[($st // "") | tostring] // "dot-unknown";
 
   def underway_card($t):
     "<article class=\"card\">"
@@ -838,7 +838,7 @@ h2{margin:0;font-size:12px;font-weight:600;letter-spacing:.08em;text-transform:u
 (function () {
   var generated = \($gen_epoch) * 1000;
   var staleMins = \($stale);
-  var answers = {};
+  var answers = Object.create(null);
   var sendBtn = document.getElementById('send');
   var pending = document.getElementById('pending');
   var age = document.getElementById('age');

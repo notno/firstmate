@@ -641,6 +641,14 @@ shape_case "a main-home decision entry with no key" \
   '.tasks |= map(if .kind != "secondmate" then .hints.open_decisions = [{summary: "keyless"}] else . end)'
 assert_no_grep ":null" "$TMP_ROOT/board-shape.html" \
   "a keyless decision entry rendered a card whose identity ends in null"
+shape_case "a main-home task with a null current state" \
+  "$SNAP" "$HOME_DIR" "Ship the mating corners" \
+  '.tasks |= map(.current_state.state = null)'
+shape_case "a main-home task with no current state at all" \
+  "$SNAP" "$HOME_DIR" "Ship the mating corners" \
+  '.tasks |= map(del(.current_state))'
+assert_grep "dot-unknown" "$TMP_ROOT/board-shape.html" \
+  "a task without a readable state did not fall back to the unknown marker"
 pass "an entry of an unexpected shape is skipped rather than aborting the render"
 
 # --- a delegated decision carries its full text ------------------------------

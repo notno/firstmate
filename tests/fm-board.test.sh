@@ -439,6 +439,24 @@ if command -v node >/dev/null 2>&1; then
   jq -e '.afterIdleSend.classes | contains("answered-card")' "$DRIVEN" >/dev/null \
     || fail "pressing send with nothing picked cleared the answered card"
   pass "changing an answer reopens the card; pressing send again delivers nothing new"
+
+  # With no review session attached the clipboard copy is the delivery, so it
+  # has to carry the board's snapshot time exactly like the bridge prompt does.
+  DRIVEN_NB="$TMP_ROOT/driven-no-bridge.json"
+  fm_board_drive --no-bridge "$OUT2" blind-prose audit > "$DRIVEN_NB" \
+    || fail "the artifact's script could not be driven without a bridge"
+  jq -e '.sends | length == 0' "$DRIVEN_NB" >/dev/null \
+    || fail "an answer reached a bridge that was not attached"
+  jq -e '.copies | length >= 1' "$DRIVEN_NB" >/dev/null \
+    || fail "the no-bridge send copied nothing to the clipboard"
+  jq -e --arg g "$GEN_ISO" \
+    '.copies[0] | startswith("Answers from the board generated " + $g + ":")' "$DRIVEN_NB" >/dev/null \
+    || fail "the copied answers do not carry the time the board was drawn"
+  jq -e '.copies[0] | contains("listen-b:blind-src")' "$DRIVEN_NB" >/dev/null \
+    || fail "the copied answers do not name the durable decision"
+  jq -e '.afterSend.pending | contains("answers copied instead")' "$DRIVEN_NB" >/dev/null \
+    || fail "the page does not admit the answers were copied instead of delivered"
+  pass "with no bridge the copied answers carry the board's snapshot time"
 else
   echo "skip: node not found, artifact interaction not driven"
 fi

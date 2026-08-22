@@ -145,7 +145,8 @@ ANSWERS
   reported as such rather than carried out again.
 
   With no review session attached nothing is sent; the answers are copied to the
-  clipboard instead, and the page says so.
+  clipboard instead, under the same generated-time header the prompt carries,
+  and the page says so.
 EOF
 }
 
@@ -987,14 +988,15 @@ h2{margin:0;font-size:12px;font-weight:600;letter-spacing:.08em;text-transform:u
       return k + (a.binds ? ' [' + a.binds + ']' : '') + ' (' + a.question + '): ' + a.answer;
     });
     var text = lines.join('\\n');
+    var message = 'Answers from the board generated ' + generatedIso + ':\\n' + text;
     var payload = { tag: 'board-answers', generated: generatedIso, text: text,
       data: { generated: generatedIso, answers: JSON.parse(JSON.stringify(answers)) } };
     if (window.lavish && typeof window.lavish.queuePrompt === 'function') {
-      window.lavish.queuePrompt('Answers from the board generated ' + generatedIso + ':\\n' + text, payload);
+      window.lavish.queuePrompt(message, payload);
       window.lavish.sendQueuedPrompts();
     } else {
       if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
-        navigator.clipboard.writeText(text).then(function () {
+        navigator.clipboard.writeText(message).then(function () {
           pending.textContent = 'no review session attached - answers copied instead';
         }, function () {
           pending.textContent = 'no review session attached - the answers were not delivered';

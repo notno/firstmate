@@ -15,17 +15,22 @@
 # shellcheck disable=SC1091
 . "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 
-# fm_board_drive <artifact> <card-key> <first-option> [second-option] > <json>
+# fm_board_drive [--no-bridge] <artifact> <card-key> <first-option> [second-option] > <json>
 #
 # Picks <first-option> on the card, presses Send, then - when a second option is
 # given - picks it on the now-answered card and presses Send again, and finally
-# presses Send once more with nothing picked. Prints one JSON object:
+# presses Send once more with nothing picked. With --no-bridge the sandbox has
+# no review bridge, so the page falls back to its clipboard path instead.
+# Prints one JSON object:
 #   sends[]        every payload handed to the bridge, in order
+#   copies[]       every string handed to the clipboard, in order
 #   beforeSend     the card's classes and answered note before the first send
 #   afterSend      the same after the first send
 #   afterRepick    the same after picking the second option
 #   afterIdleSend  the same after the final empty press
-fm_board_drive() {  # <artifact> <card-key> <first-option> [second-option]
+fm_board_drive() {  # [--no-bridge] <artifact> <card-key> <first-option> [second-option]
+  local bridge=1
+  if [ "${1-}" = "--no-bridge" ]; then bridge=0; shift; fi
   local driver
   driver=$(fm_test_tmproot fm-board-driver)/drive.js
   cat > "$driver" <<'BOARD_DOM_DRIVER_JS'
@@ -217,9 +222,17 @@ const lavish = {
   sendQueuedPrompts: () => {},
 };
 
-const sandbox = { document, navigator: {}, console, setInterval: () => 0, Date, JSON };
+const copies = [];
+const clipboard = {
+  writeText: (text) => {
+    copies.push(text);
+    return { then: (onOk) => { if (onOk) onOk(); } };
+  },
+};
+
+const sandbox = { document, navigator: { clipboard }, console, setInterval: () => 0, Date, JSON };
 sandbox.window = sandbox;
-sandbox.window.lavish = lavish;
+if (process.env.FM_BOARD_BRIDGE !== '0') sandbox.window.lavish = lavish;
 vm.createContext(sandbox);
 vm.runInContext(script, sandbox);
 
@@ -261,7 +274,7 @@ if (secondValue) {
 document.getElementById('send').dispatch('click');
 const afterIdleSend = cardState();
 
-process.stdout.write(JSON.stringify({ sends, beforeSend, afterSend, afterRepick, afterIdleSend }, null, 2));
+process.stdout.write(JSON.stringify({ sends, copies, beforeSend, afterSend, afterRepick, afterIdleSend }, null, 2));
 BOARD_DOM_DRIVER_JS
-  node "$driver" "$@"
+  FM_BOARD_BRIDGE=$bridge node "$driver" "$@"
 }

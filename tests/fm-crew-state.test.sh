@@ -1542,6 +1542,39 @@ EOF
   pass "an unbindable live run reports no run instead of its terminal predecessor"
 }
 
+test_full_status_terminal_run_yields_to_unbindable_live_rerun() {
+  reset_fakes
+  local d short diverged out
+  d=$(new_case full-status-unbindable-live)
+  make_repo_on_branch "$d/wt" fm/feat-full-unbind
+  short=$(git -C "$d/wt" rev-parse --short=7 HEAD)
+  # A resolvable commit on genuinely different history (a rewritten tip).
+  git -C "$d/wt" checkout -q --orphan rewritten
+  git -C "$d/wt" commit -q --allow-empty -m 'rewritten tip'
+  diverged=$(git -C "$d/wt" rev-parse --short=7 HEAD)
+  git -C "$d/wt" checkout -q fm/feat-full-unbind
+  make_fakebin "$d" >/dev/null
+  fm_write_meta "$d/state/fullunbind.meta" "window=fm:fm-fullunbind" "worktree=$d/wt" "kind=ship" "harness=claude"
+  printf 'working: rebuilding stage 2 after the rewrite\n' > "$d/state/fullunbind.status"
+  # Unlike the coarse case above, `axi status` itself answers the terminal run
+  # whose head matches this worktree exactly, while the runs list shows a live
+  # rerun on the same branch whose head resolves locally but on diverged
+  # history. The honesty guard must withhold attribution here too.
+  FM_FAKE_AXI_STATUS="$(run_failed fm/feat-full-unbind)"
+  FM_FAKE_RUNS_LIST="$(cat <<EOF
+  running    fm/feat-full-unbind ${diverged}  2026-08-21 09:40
+  failed     fm/feat-full-unbind ${short}  2026-08-21 09:05
+EOF
+)"
+  FM_FAKE_BUSY=0
+  arm_idle_record "$d/state" fullunbind
+  out=$(run_crew_state "$d" fullunbind)
+  assert_not_contains "$out" "state: failed" "the superseded terminal run is never reported"
+  assert_not_contains "$out" "source: run-step" "an unbindable live rerun withholds run attribution"
+  assert_contains "$out" "source: status-log" "falls back honestly to current-state sources"
+  pass "full-status terminal run yields to an unbindable live rerun"
+}
+
 test_missing_run_head_falls_back_to_current_state() {
   reset_fakes
   local d out
@@ -1620,5 +1653,6 @@ test_genuinely_failed_latest_run_still_reads_failed
 test_active_run_unresolvable_pipeline_head_is_attributed
 test_terminal_run_unresolvable_head_is_not_attributed
 test_unbindable_live_run_reports_no_run_instead_of_terminal
+test_full_status_terminal_run_yields_to_unbindable_live_rerun
 
 echo "all fm-crew-state tests passed"

@@ -422,7 +422,9 @@ nm_head_admits_run() {  # <head-verdict> <activity>
 # (running/completed/cancelled/failed), or empty when no run for the branch is
 # attributable within FM_CREW_STATE_RUNS_LIMIT rows. Passing `active-only`
 # restricts the answer to a live run, which is how the full-status path asks
-# whether a live rerun has superseded a terminal run.
+# whether a live rerun has superseded a terminal run; in that mode a live run
+# that exists but cannot be bound to this worktree echoes the `unbound-live`
+# sentinel, so the caller can tell it apart from no live run at all.
 nm_runs_status_for_branch() {  # <branch> [active-only]
   local branch=$1 want=${2:-any} out row st rest br sha activity verdict
   local active_pick='' terminal_pick='' saw_unbound_active=0
@@ -459,8 +461,14 @@ nm_runs_status_for_branch() {  # <branch> [active-only]
   fi
   # An unbindable live run still proves this branch is running right now, so
   # its terminal predecessor is not this crew's current state - report nothing
-  # and let the pane and status log speak instead of guessing.
-  [ "$saw_unbound_active" = 1 ] && return 0
+  # and let the pane and status log speak instead of guessing. The active-only
+  # caller holds an admitted terminal run and needs this world distinguished
+  # from "no live run", so it receives the sentinel instead of the same
+  # empty answer.
+  if [ "$saw_unbound_active" = 1 ]; then
+    [ "$want" = active-only ] && printf 'unbound-live'
+    return 0
+  fi
   [ "$want" = active-only ] && return 0
   [ -n "$terminal_pick" ] && printf '%s' "$terminal_pick"
   return 0
@@ -513,10 +521,14 @@ if [ "$KIND" = ship ] && [ -n "$CREW_BRANCH" ] && command -v no-mistakes >/dev/n
       # a failed run the routine shape is exactly that: an older terminal run
       # and a newer active one, often reporting the same submitted head, and
       # `axi status` answers with only one of them. Ask the runs list for a live
-      # run before reporting this branch as finished.
+      # run before reporting this branch as finished. A live run that cannot be
+      # bound to this worktree withholds attribution entirely, matching the
+      # coarse path's honesty guard.
       if [ "$run_activity" = terminal ]; then
         LIVE_STATUS=$(nm_runs_status_for_branch "$CREW_BRANCH" active-only)
-        if [ -n "$LIVE_STATUS" ]; then
+        if [ "$LIVE_STATUS" = unbound-live ]; then
+          HAVE_RUN=0
+        elif [ -n "$LIVE_STATUS" ]; then
           RUN_SOURCE=coarse
           COARSE_STATUS=$LIVE_STATUS
         fi
